@@ -1,0 +1,3 @@
+generation/__pycache__
+generation/.*
+generation/sandboxes
