@@ -38,4 +38,4 @@ This file contains the constructor of the class `Instance(n,m,l,r)`. This class 
 
  ## modules.py
 
- This file contains some useful functions for the modeling process. Please refer to `generation/Guide.ipynb` for detailed use of these functions.
+ This file contains some useful functions for the modeling process. Please refer to `Guide.ipynb` for detailed use of these functions.
