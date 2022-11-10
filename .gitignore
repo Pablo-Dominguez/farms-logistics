@@ -1,3 +1,3 @@
-generation/__pycache__
-generation/.*
-generation/sandboxes
+.*
+sandboxes
+!.gitignore
