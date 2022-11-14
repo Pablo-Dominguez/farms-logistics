@@ -160,10 +160,12 @@ class Instance:
             sols_dfs = [x1_sols_df.data,x2_sols_df.data,z1_sols_df.data,z2_sols_df.data]
             col_names = [['farm_idx','p1_idx','slry_amt'],['p1_idx','p2_idx','drslry_amt'],
                          ['p2_idx','iny_idx','ch4_amt'],['p2_idx','farm_idx','fert_amt']]
-            ccolors = ['#060606','#BF4040','#1980FB','#1980FB']
+            ccolors = ['#5d5a5a','#BF4040','#1980FB','#1980FB']
+            legendgroups = ['farm', 'p1', 'p2', 'p2']
             ## Middle points
             # initialize data of lists.
-            for (orig,dest),sols_df,names,ccolor in zip(init_list,sols_dfs,col_names,ccolors):
+            for (orig,dest),sols_df,names,ccolor,group in zip(init_list,sols_dfs,col_names,
+                                                              ccolors,legendgroups):
                 orig_x = orig[sols_df[names[0]]][:,0]
                 orig_y = orig[sols_df[names[0]]][:,1]
                 dest_x = dest[sols_df[names[1]]][:,0]
@@ -183,17 +185,87 @@ class Instance:
                     names[2]:':.2f'}).update_traces(marker = dict(size=12, opacity= 0.0)).data)
 
                 ## Lines
-                ply_lines = {}
-                for index, row in middle_df.iterrows():
-                    ply_lines['line_' + str(index)]=go.layout.Shape(type="line",
-                          x0=orig_x[index], 
-                          y0=orig_y[index], 
-                          x1=dest_x[index], 
-                          y1=dest_y[index],
-                          line=dict(color=ccolor,width=1.25))# color="RoyalBlue"
-                lst_lines=tuple(ply_lines.values())
-                farm_plot.update_layout(shapes=farm_plot.layout.shapes+lst_lines)
-            
+                
+                
+                lines_df = pd.DataFrame({'orig_x': orig_x,'orig_y': orig_y,
+                                         'dest_x': dest_x,'dest_y': dest_y})
+                np_lines = np.concatenate(lines_df.apply(lambda x : [
+                    [x[0],x[1]],[x[2],x[3]],[None,None]],axis=1))
+                lines_df = pd.DataFrame(np_lines,columns=['x','y'])
+                ply_lines = list(px.line(lines_df, x='x',y='y').select_traces())
+                for elem in ply_lines:
+                    elem['legendgroup'] = group
+                    elem['showlegend'] = False
+                    elem['hovertemplate'] = None
+                    elem['line']['color'] = ccolor
+                farm_plot.add_traces(
+                    ply_lines
+                )
+#                 ply_lines = {}
+#                 for index, row in middle_df.iterrows():
+#                     ply_lines['line_' + str(index)]=go.layout.Shape(type="line",
+#                           x0=orig_x[index], 
+#                           y0=orig_y[index], 
+#                           x1=dest_x[index], 
+#                           y1=dest_y[index],
+#                           line=dict(color=ccolor,width=1.25))# color="RoyalBlue"
+#                 lst_lines=tuple(ply_lines.values())
+#                 farm_plot.update_layout(shapes=farm_plot.layout.shapes+lst_lines)
+                
+                ## Updating traces
+                # Update farms traces
+
+                d = {'farm_idx': x1_sols_df.data['farm_idx'],
+                     'prod': self.prod,
+                     'prof': self.prof}
+                df = pd.DataFrame(d)
+
+                new_customdatadf  = np.stack((df['farm_idx'], df['prod'], df['prof']), axis=-1)
+
+
+                farm_plot.update_traces(selector = dict(name = 'farm'),
+                                customdata = new_customdatadf,
+                                hovertemplate = ' farm_idx: %{customdata[0]} <br> prod: %{customdata[1]:.2f} <br> prof: %{customdata[2]:.2f}')
+                # Update p1 traces
+
+                d = {'p1_idx': y1_sols_index,
+                     'setup-cost': self.f1[y1_sols_index],
+                     'delta': [self.delta]*len(y1_sols_index)}
+                df = pd.DataFrame(d)
+
+                new_customdatadf  = np.stack((df['p1_idx'], df['setup-cost'], df['delta']), axis=-1)
+
+
+                farm_plot.update_traces(selector = dict(name = 'p1'),
+                                customdata = new_customdatadf,
+                                hovertemplate = ' p1_idx: %{customdata[0]} <br> setup-cost: %{customdata[1]:.2f} <br> delta: %{customdata[2]:.4f}')
+                # Update p2 traces
+
+                d = {'p2_idx': y2_sols_index,
+                     'setup-cost': self.f2[y2_sols_index],
+                     'gamma1': [self.gamma1]*len(y2_sols_index),
+                     'gamma2': [self.gamma2]*len(y2_sols_index)}
+                df = pd.DataFrame(d)
+
+                new_customdatadf  = np.stack((df['p2_idx'], df['setup-cost'], df['gamma1'], df['gamma2']), axis=-1)
+
+
+                farm_plot.update_traces(selector = dict(name = 'p2'),
+                                customdata = new_customdatadf,
+                                hovertemplate = ' p2_idx: %{customdata[0]} <br> setup-cost: %{customdata[1]:.2f} <br> gamma1: %{customdata[2]:.4f} <br> gamma2: %{customdata[3]:.4f}')
+                # Update inyection traces
+
+                d = {'iny_idx': z1_sols_df.data['iny_idx']}
+                df = pd.DataFrame(d)
+
+#                 new_customdatadf  = np.stack((df['iny_idx']), axis=-1)
+
+
+                farm_plot.update_traces(selector = dict(name = 'iny'),
+                                customdata = df,
+                                hovertemplate = 'iny_idx: %{customdata}')
+                
+                
             return(farm_plot,[open_p1_df,open_p2_df]+
                   [x1_sols_df,x2_sols_df,z1_sols_df,z2_sols_df]) # devolver las matrices de la solución
         
