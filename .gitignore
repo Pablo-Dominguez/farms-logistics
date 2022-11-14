@@ -1,5 +1,5 @@
 .*
 __pycache__/
-sandboxes/
-!/sandboxes/*.ipynb
+/sandboxes/*
+!sandboxes/*.ipynb
 !.gitignore
