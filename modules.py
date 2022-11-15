@@ -3,7 +3,7 @@ from math import sqrt, ceil
 import pickle
 import numpy as np
 import gurobipy as gp
-from gurobipy import GRB 
+from gurobipy import GRB
 
 
 # Distancia euclídea
