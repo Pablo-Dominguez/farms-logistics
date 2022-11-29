@@ -5,6 +5,7 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import copy
+import math
 from modules import *
 
 
@@ -12,53 +13,69 @@ class Instance:
     """
     This is the class Instance. Add more description...
     """
-    def __init__(self, n, m,l,r,seed=1998):
-        if n > m:
-            raise ValueError("El número m de plantas p1 ha de ser mayor que el de granjas n.")
-        elif r > l:
-            raise ValueError("El número l de plantas p2 ha de ser mayor que el de puntos de inyección r.")
-        else:
-            # Inicializamos los valores
-            self.n = n # nº granjas
-            self.m = m # nº de plantas p1 (las granjas se asumen p1)
-            self.r = r # nº de puntos de inyección
-            self.l = l # nº de plantas p2 (los puntos de inyección se asumen p2)
-            self.seed = seed
-            random.seed(self.seed)
-            self.filename = None
-            # Generamos los puntos en [0,100]x[0,100]
-            ## Nota: no estoy comprobando que los puntos de p1 no coincidan con los de g, o que los de
-            ## p2 coincidan con los de i.
-            self.g = np.array([(random.uniform(0, 100),
-                                random.uniform(0, 100)) for k in range(0,self.n)])
-            self.p1_plain = np.array([(random.uniform(0, 100),
-                                       random.uniform(0, 100)) for k in range(0,self.m - self.n)])
-            self.p1 = np.concatenate([self.g, self.p1_plain])
-            self.i = np.array([(random.uniform(0, 100),
-                                random.uniform(0, 100)) for k in range(0,self.r)])
-            self.p2_plain = np.array([(random.uniform(0, 100),
-                                       random.uniform(0, 100)) for k in range(0,self.l - self.r)])   
-            self.p2 = np.concatenate([self.i, self.p2_plain])
-            # Slurry production
-            self.prod = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)])
-            self.prof = np.array([0 for k in range(0,self.n)])
-            # Generamos las matrices de costes
-            self.costs_gp1 = np.array([[eu_distance(n1,n2) for n2 in self.p1] for n1 in self.g])
-            self.costs_p1p2 = np.array([[eu_distance(n1,n2) for n2 in self.p2] for n1 in self.p1])
-            self.costs_p2r = np.array([[eu_distance(n1,n2) for n2 in self.i] for n1 in self.p2])
-            self.costs_p2g = np.array([[eu_distance(n1,n2) for n2 in self.g] for n1 in self.p2])
+    def __init__(self, n, m,l,r, perc_p1 = 0.10, perc_p2 = 0.10,seed=1998):
 
-            # Set up costs of p1 and p2
-            self.f1 = np.array([random.randrange(50000, 100000+1) for k in range(0,self.m)])
-            self.f2 = np.array([random.randrange(500000, 1000000+1) for k in range(0,self.l)])
+        # Inicializamos los valores
+        self.n = n # nº granjas
+        self.perc_p1 = perc_p1
+        self.m = m # nº de plantas p1 (además de las granjas candidatas a p1, definidas por perc_p1)
+        self.r = r # nº de puntos de inyección
+        self.perc_p2 = perc_p2
+        self.l = l # nº de plantas p2 (además de las puntos de inyección candidatos a p2, definidos por perc_p2)
+        self.seed = seed
+        random.seed(self.seed)
+        self.filename = None
+        # Generamos los puntos en [0,100]x[0,100]
+        ## Farms location
+        self.g = np.array([(random.uniform(0, 100),
+                            random.uniform(0, 100)) for k in range(0,self.n)])
+        ## Slurry production and profit
+        self.prod = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)])
+        self.prof = np.array([0 for k in range(0,self.n)])
+        ## Farm selection from top% production
+        self.g_cand_idx = (self.prod > np.percentile(self.prod, (1-self.perc_p1)*100)).nonzero()[0]
+        self.g_candidates = self.g[self.g_cand_idx]
+        ## P1 location
+        self.p1_plain = np.array([(random.uniform(0, 100),
+                                   random.uniform(0, 100)) for k in range(0,self.m)])
+        self.p1 = np.concatenate([self.g_candidates, self.p1_plain])
+        ## Inyection points location and candidates selection
+        self.i = np.array([(random.uniform(0, 100),
+                            random.uniform(0, 100)) for k in range(0,self.r)])
+        self.i_cand_idx = np.random.choice(list(range(0,self.r)) , 
+                                           size = math.floor(self.r*self.perc_p2), replace = False)
+        self.i_candidates = self.i[self.i_cand_idx]
+        ## P2 location
+        self.p2_plain = np.array([(random.uniform(0, 100),
+                                   random.uniform(0, 100)) for k in range(0,self.l)])   
+        self.p2 = np.concatenate([self.i_candidates, self.p2_plain])
+        
+        # Generamos las matrices de costes
+        self.costs_gp1 = np.array([[eu_distance(n1,n2) for n2 in self.p1] for n1 in self.g])
+        self.costs_p1p2 = np.array([[eu_distance(n1,n2) for n2 in self.p2] for n1 in self.p1])
+        self.costs_p2r = np.array([[eu_distance(n1,n2) for n2 in self.i] for n1 in self.p2])
+        self.costs_p2g = np.array([[eu_distance(n1,n2) for n2 in self.g] for n1 in self.p2])
 
-            # Proportions of transforming products.
-            self.delta = random.uniform(0,1)
-            self.gamma1 = random.uniform(0,1)
-            self.gamma2 = random.uniform(0,1)
+        # Set up costs of p1 and p2
+        self.f1 = np.array([random.randrange(50000, 100000+1) for n1 in self.p1])
+        self.f2 = np.array([random.randrange(500000, 1000000+1) for n2 in self.p2])
 
-            # Capacity
-            self.capacity = copy.deepcopy(self.prod)
+        # Proportions of transforming products.
+        self.delta = random.uniform(0,1)
+        self.gamma1 = random.uniform(0,1)
+        self.gamma2 = random.uniform(0,1)
+
+        # Capacities
+        self.g_capacity = copy.deepcopy(self.prod)
+        self.p1_capacity = np.array([random.randrange(2000, 200000+1) 
+                                     for k in range(0,len(self.p1))])
+        self.p2_capacity = np.array([random.randrange(6000, 600000+1) 
+                                     for k in range(0,len(self.p2))])
+        self.i_capacity = np.array([random.randrange(12000, 1200000+1) 
+                                     for k in range(0,self.r)])
+        # Demands
+        
+        
 
     def plot_instance(self, model=None):
         
@@ -81,16 +98,16 @@ class Instance:
         if model is None:
             
             # initialize data of lists.
-            data_p1 = {'x': [t[0] for t in self.p1_plain],
-                          'y': [t[1] for t in self.p1_plain],
-                          'type': ['p1']*len(self.p1_plain)}
+            data_p1 = {'x': [t[0] for t in self.p1],
+                          'y': [t[1] for t in self.p1],
+                          'type': ['p1']*len(self.p1)}
 
             # Create DataFrame
             p1_df = pd.DataFrame(data_p1)
             # initialize data of lists.
-            data_p2 = {'x': [t[0] for t in self.p2_plain],
-                          'y': [t[1] for t in self.p2_plain],
-                          'type': ['p2']*len(self.p2_plain)}
+            data_p2 = {'x': [t[0] for t in self.p2],
+                          'y': [t[1] for t in self.p2],
+                          'type': ['p2']*len(self.p2)}
 
             # Create DataFrame
             p2_df = pd.DataFrame(data_p2)
@@ -255,14 +272,14 @@ class Instance:
                                 hovertemplate = ' p2_idx: %{customdata[0]} <br> setup-cost: %{customdata[1]:.2f} <br> gamma1: %{customdata[2]:.4f} <br> gamma2: %{customdata[3]:.4f}')
                 # Update inyection traces
 
-                d = {'iny_idx': z1_sols_df.data['iny_idx']}
+                d = {'iny_idx': list(range(self.r))}
                 df = pd.DataFrame(d)
 
-#                 new_customdatadf  = np.stack((df['iny_idx']), axis=-1)
+                new_customdatadf  = np.stack((df['iny_idx']), axis=-1)
 
 
                 farm_plot.update_traces(selector = dict(name = 'iny'),
-                                customdata = df,
+                                customdata = new_customdatadf,
                                 hovertemplate = 'iny_idx: %{customdata}')
                 
                 

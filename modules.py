@@ -35,6 +35,8 @@ def load_instance(filename):
 def model_instance(instance,agg=True):
     """
     This function creates the model for the given instance. Note that an instance needs to have a filename property in order for this function to work. You can assign it as instance.filename = "some_name" or saving the instance using the save_instance function.
+
+    Note: In gurobi, there is a benefit on leaving 'related constraints' and 'related variables' close together (hopefully, define them in contiguous chunks).
     """
     # Create model
     m = gp . Model (" model_"+instance.filename)
@@ -42,14 +44,14 @@ def model_instance(instance,agg=True):
     # Create variables
 
     ## Binary
-    y1 = m . addVars (list(range(instance.m)), vtype = GRB.BINARY , name ="y1")
-    y2 = m . addVars (list(range(instance.l)), vtype = GRB.BINARY , name ="y2")
+    y1 = m . addVars (list(range(len(instance.p1))), vtype = GRB.BINARY , name ="y1")
+    y2 = m . addVars (list(range(len(instance.p2))), vtype = GRB.BINARY , name ="y2")
 
     ## Continous
-    x1 = m . addVars (list(range(instance.n)), list(range(instance.m)), vtype = GRB.CONTINUOUS , name ="x1")
-    x2 = m . addVars (list(range(instance.m)), list(range(instance.l)), vtype = GRB.CONTINUOUS , name ="x2")
-    z1 = m . addVars (list(range(instance.l)), list(range(instance.r)), vtype = GRB.CONTINUOUS , name ="z1")
-    z2 = m . addVars (list(range(instance.l)), list(range(instance.n)), vtype = GRB.CONTINUOUS , name ="z2")
+    x1 = m . addVars (list(range(instance.n)), list(range(len(instance.p1))), vtype = GRB.CONTINUOUS , name ="x1")
+    x2 = m . addVars (list(range(len(instance.p1))), list(range(len(instance.p2))), vtype = GRB.CONTINUOUS , name ="x2")
+    z1 = m . addVars (list(range(len(instance.p2))), list(range(instance.r)), vtype = GRB.CONTINUOUS , name ="z1")
+    z2 = m . addVars (list(range(len(instance.p2))), list(range(instance.n)), vtype = GRB.CONTINUOUS , name ="z2")
 
     # Objective function
     goal = gp.LinExpr()
@@ -59,13 +61,13 @@ def model_instance(instance,agg=True):
     goal.addTerms(instance.f2, y2.values())
 
     ## Distribution costs
-    cost1 = gp.LinExpr([(instance.costs_gp1[i,j],x1[i,j]) for i in range(instance.n) for j in range(instance.m)])
-    cost2 = gp.LinExpr([(instance.costs_p1p2[j,k],x2[j,k]) for j in range(instance.m) for k in range(instance.l)])
-    cost3 = gp.LinExpr([(instance.costs_p2r[k,r],z1[k,r]) for k in range(instance.l) for r in range(instance.r)])
-    cost4 = gp.LinExpr([(instance.costs_p2g[k,i],z2[k,i]) for k in range(instance.l) for i in range(instance.n)])
+    cost1 = gp.LinExpr([(instance.costs_gp1[i,j],x1[i,j]) for i in range(instance.n) for j in range(len(instance.p1))])
+    cost2 = gp.LinExpr([(instance.costs_p1p2[j,k],x2[j,k]) for j in range(len(instance.p1)) for k in range(len(instance.p2))])
+    cost3 = gp.LinExpr([(instance.costs_p2r[k,r],z1[k,r]) for k in range(len(instance.p2)) for r in range(instance.r)])
+    cost4 = gp.LinExpr([(instance.costs_p2g[k,i],z2[k,i]) for k in range(len(instance.p2)) for i in range(instance.n)])
 
     ## Profit
-    profit = gp.LinExpr([(-1*instance.prof[i],z2[k,i]) for k in range(instance.l) for i in range(instance.n)])
+    profit = gp.LinExpr([(-1*instance.prof[i],z2[k,i]) for k in range(len(instance.p2)) for i in range(instance.n)])
 
     ## Set objective
     final_goal = gp.quicksum([goal,cost1,cost2,cost3,cost4,profit])
@@ -75,37 +77,39 @@ def model_instance(instance,agg=True):
 
     ## Satisfaction of demand for farms
     # Se manda todo lo que se produce
-    m . addConstrs(((gp.quicksum([x1[i,j] for j in range(instance.m)])) == instance.prod[i] for i in range(instance.n)), name='farms-demand')
+    m . addConstrs(((gp.quicksum([x1[i,j] for j in range(len(instance.p1))])) == instance.prod[i] for i in range(instance.n)), name='farms-demand')
 
     ## Satisfaction of demand for drying plants (p1)
     # Se manda a p2 todo lo que llega a p1, escalado por delta
-    m . addConstrs(((gp.quicksum([x2[j,k] for k in range(instance.l)])) ==
-                    (gp.quicksum([instance.delta * x1[i,j] for i in range(instance.n)])) for j in range(instance.m)), name='p1-demand')
+    m . addConstrs(((gp.quicksum([x2[j,k] for k in range(len(instance.p2))])) ==
+                    (gp.quicksum([instance.delta * x1[i,j] for i in range(instance.n)])) for j in range(len(instance.p1))), name='p1-demand')
 
     ## Satisfaction of demand for production plants (p2)
     # Lo que se manda a los puntos de inyección es lo que llega a p2, escalado por gamma1
     m . addConstrs(((gp.quicksum([z1[k,r] for r in range(instance.r)])) ==
-                    (gp.quicksum([instance.gamma1 * x2[j,k] for j in range(instance.m)])) for k in range(instance.l)), name='p2r-demand')
+                    (gp.quicksum([instance.gamma1 * x2[j,k] for j in range(len(instance.p1))])) for k in range(len(instance.p2))), name='p2r-demand')
     # Lo que se manda a las granjas es lo que llega a p2, escalado por gamma1
     m . addConstrs(((gp.quicksum([z2[k,i] for i in range(instance.n)])) ==
-                    (gp.quicksum([instance.gamma2 * x2[j,k] for j in range(instance.m)])) for k in range(instance.l)), name='p2g-demand')
+                    (gp.quicksum([instance.gamma2 * x2[j,k] for j in range(len(instance.p1))])) for k in range(len(instance.p2))), name='p2g-demand')
 
     ## Capacities
     # A la granja i no le puede llegar más que su capacidad
-    m . addConstrs(((gp.quicksum([z2[k,i] for k in range(instance.l)])) <= instance.capacity[i] for i in range(instance.n)), name='capacities')
+    m . addConstrs(((gp.quicksum([z2[k,i] for k in range(len(instance.p2))])) <= instance.g_capacity[i] for i in range(instance.n)), name='capacities')
 
-    ## Assignment to open plants
+    ## Assignment to open plants (with capacities)
     #agg = True
     if not agg:
         # Lo que manda una granja a una p1 no puede ser mayor de lo que produce
-        m . addConstrs((x1[i,j] <= (instance.prod[i] * y1[j]) for i in range(instance.n) for j in range(instance.m)), name='p1-opening')
+        m . addConstrs((x1[i,j] <= (instance.prod[i] * y1[j]) for i in range(instance.n) for j in range(len(instance.p1))), name='p1-opening')
         # Una p1 como mucho puede mandar a una p2 el total de lo que se transforma de la producción
-        m . addConstrs((x2[j,k] <= (instance.delta * sum(instance.prod) * y2[k]) for j in range(instance.m) for k in range(instance.l)), name='p2-opening')
+        m . addConstrs((x2[j,k] <= (instance.delta * sum(instance.prod) * y2[k]) for j in range(len(instance.p1)) for k in range(len(instance.p2))), name='p2-opening')
     else:
-        # A una p1 como mucho puede mandarse el total de la producción
-        m . addConstrs(((gp.quicksum([x1[i,j] for i in range(instance.n)])) <= (sum(instance.prod) * y1[j]) for j in range(instance.m)), name='p1-opening')
-        # A una p2 como mucho puede mandarse el total de lo que se transforma de la producción
-        m . addConstrs(((gp.quicksum([x2[j,k] for j in range(instance.m)])) <= (instance.delta * sum(instance.prod) * y2[k]) for k in range(instance.l)), name='p2-opening')
+        # A una p1 como mucho puede mandarse la capacidad de la p1
+        m . addConstrs(((gp.quicksum([x1[i,j] for i in range(instance.n)])) <= (instance.p1_capacity[j] * y1[j]) for j in range(len(instance.p1))), name='p1-capacity')
+        # A una p2 como mucho puede mandarse la capacidad de la p2
+        m . addConstrs(((gp.quicksum([x2[j,k] for j in range(len(instance.p1))])) <= (instance.p2_capacity[k] * y2[k]) for k in range(len(instance.p2))), name='p2-capacity')
+        # A un punto de inyección como mucho puede mandarse su capacidad
+        m . addConstrs(((gp.quicksum([z1[k,r] for k in range(len(instance.p2))])) <= (instance.i_capacity[r]) for r in range(instance.r)), name='iny-capacity')
 
     return(m)
 
