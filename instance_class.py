@@ -65,8 +65,17 @@ class Instance:
         self.gamma1 = random.uniform(0,1)
         self.gamma2 = random.uniform(0,1)
 
-        # Capacity
-        self.capacity = copy.deepcopy(self.prod)
+        # Capacities
+        self.g_capacity = copy.deepcopy(self.prod)
+        self.p1_capacity = np.array([random.randrange(2000, 200000+1) 
+                                     for k in range(0,len(self.p1))])
+        self.p2_capacity = np.array([random.randrange(6000, 600000+1) 
+                                     for k in range(0,len(self.p2))])
+        self.i_capacity = np.array([random.randrange(12000, 1200000+1) 
+                                     for k in range(0,self.r)])
+        # Demands
+        
+        
 
     def plot_instance(self, model=None):
         

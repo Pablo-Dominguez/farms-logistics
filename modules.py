@@ -35,6 +35,8 @@ def load_instance(filename):
 def model_instance(instance,agg=True):
     """
     This function creates the model for the given instance. Note that an instance needs to have a filename property in order for this function to work. You can assign it as instance.filename = "some_name" or saving the instance using the save_instance function.
+
+    Note: In gurobi, there is a benefit on leaving 'related constraints' and 'related variables' close together (hopefully, define them in contiguous chunks).
     """
     # Create model
     m = gp . Model (" model_"+instance.filename)
@@ -92,9 +94,9 @@ def model_instance(instance,agg=True):
 
     ## Capacities
     # A la granja i no le puede llegar más que su capacidad
-    m . addConstrs(((gp.quicksum([z2[k,i] for k in range(len(instance.p2))])) <= instance.capacity[i] for i in range(instance.n)), name='capacities')
+    m . addConstrs(((gp.quicksum([z2[k,i] for k in range(len(instance.p2))])) <= instance.g_capacity[i] for i in range(instance.n)), name='capacities')
 
-    ## Assignment to open plants
+    ## Assignment to open plants (with capacities)
     #agg = True
     if not agg:
         # Lo que manda una granja a una p1 no puede ser mayor de lo que produce
@@ -102,10 +104,12 @@ def model_instance(instance,agg=True):
         # Una p1 como mucho puede mandar a una p2 el total de lo que se transforma de la producción
         m . addConstrs((x2[j,k] <= (instance.delta * sum(instance.prod) * y2[k]) for j in range(len(instance.p1)) for k in range(len(instance.p2))), name='p2-opening')
     else:
-        # A una p1 como mucho puede mandarse el total de la producción
-        m . addConstrs(((gp.quicksum([x1[i,j] for i in range(instance.n)])) <= (sum(instance.prod) * y1[j]) for j in range(len(instance.p1))), name='p1-opening')
-        # A una p2 como mucho puede mandarse el total de lo que se transforma de la producción
-        m . addConstrs(((gp.quicksum([x2[j,k] for j in range(len(instance.p1))])) <= (instance.delta * sum(instance.prod) * y2[k]) for k in range(len(instance.p2))), name='p2-opening')
+        # A una p1 como mucho puede mandarse la capacidad de la p1
+        m . addConstrs(((gp.quicksum([x1[i,j] for i in range(instance.n)])) <= (instance.p1_capacity[j] * y1[j]) for j in range(len(instance.p1))), name='p1-capacity')
+        # A una p2 como mucho puede mandarse la capacidad de la p2
+        m . addConstrs(((gp.quicksum([x2[j,k] for j in range(len(instance.p1))])) <= (instance.p2_capacity[k] * y2[k]) for k in range(len(instance.p2))), name='p2-capacity')
+        # A un punto de inyección como mucho puede mandarse su capacidad
+        m . addConstrs(((gp.quicksum([z1[k,r] for k in range(len(instance.p2))])) <= (instance.i_capacity[r]) for r in range(instance.r)), name='iny-capacity')
 
     return(m)
 
