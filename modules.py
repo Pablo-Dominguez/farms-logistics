@@ -11,7 +11,7 @@ def eu_distance(a,b):
     """
     Euclidean distance between points a and b.
     """
-    return (sqrt((b[0]-a[0])**2+(b[1]-a[1])**2)/(ceil(100*sqrt(2))))
+    return (sqrt((b[0]-a[0])**2+(b[1]-a[1])**2))
 
 # Función para guardar una instancia
 def save_instance(filename, instance): 

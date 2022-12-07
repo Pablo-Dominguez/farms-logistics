@@ -4,8 +4,10 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
+import os
 import copy
 import math
+from datetime import datetime
 from modules import *
 
 
@@ -24,7 +26,7 @@ class Instance:
         self.l = l # nº de plantas p2 (además de las puntos de inyección candidatos a p2, definidos por perc_p2)
         self.seed = seed
         random.seed(self.seed)
-        self.filename = None
+        self.filename = f'instance_{n}-{m}-{l}-{r}_{datetime.now().strftime("%Y%m%d-%H%M")}'
         # Generamos los puntos en [0,100]x[0,100]
         ## Farms location
         self.g = np.array([(random.uniform(0, 100),
@@ -77,7 +79,7 @@ class Instance:
         
         
 
-    def plot_instance(self, model=None):
+    def plot_instance(self, model=None, save=False):
         
         # Create df for plot
         # initialize data of lists.
@@ -116,6 +118,9 @@ class Instance:
             farm_plot = px.scatter(plot_df, x="x", y="y", color_discrete_sequence=['#060606','#BF4040','#1980FB', '#FED138'],color='type', symbol="type")
             farm_plot.update_xaxes(range=[-2, 102])
             farm_plot.update_yaxes(range=[-2, 102])
+            if save:
+                fig_number = len([k for k in os.listdir('./figures/') if self.filename in k])
+                farm_plot.write_html(f'./figures/{self.filename}_{fig_number}.html')
             return(farm_plot)
         else:
             # prepare lists
@@ -282,7 +287,9 @@ class Instance:
                                 customdata = new_customdatadf,
                                 hovertemplate = 'iny_idx: %{customdata}')
                 
-                
+            if save:
+                fig_number = len([k for k in os.listdir('./figures/') if self.filename in k])
+                farm_plot.write_html(f'./figures/{self.filename}_{fig_number}.html')
             return(farm_plot,[open_p1_df,open_p2_df]+
                   [x1_sols_df,x2_sols_df,z1_sols_df,z2_sols_df]) # devolver las matrices de la solución
         
