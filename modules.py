@@ -18,7 +18,7 @@ def save_instance(filename, instance):
     """
     This function takes an object of class Instance and saves it in ./instances/filename.pkl
     """
-    instance.filename = filename
+    # instance.filename = filename
     with open(f'instances/{filename}.pkl', 'wb') as handle:
         pickle.dump(instance, handle, protocol=pickle.HIGHEST_PROTOCOL)
     print(f"File saved in instances/{filename}.pkl")

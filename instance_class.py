@@ -17,7 +17,7 @@ class Instance:
     """
     def __init__(self, n, m,l,r, perc_p1 = 0.10, perc_p2 = 0.10,seed=1998):
 
-        # Inicializamos los valores
+        # Inicializamos los parámetros
         self.n = n # nº granjas
         self.perc_p1 = perc_p1
         self.m = m # nº de plantas p1 (además de las granjas candidatas a p1, definidas por perc_p1)
@@ -27,55 +27,66 @@ class Instance:
         self.seed = seed
         random.seed(self.seed)
         self.filename = f'instance_{n}-{m}-{l}-{r}_{datetime.now().strftime("%Y%m%d-%H%M")}'
-        # Generamos los puntos en [0,100]x[0,100]
-        ## Farms location
+
+
+        # Generamos atributos
+
+        ## Farms
         self.g = np.array([(random.uniform(0, 100),
-                            random.uniform(0, 100)) for k in range(0,self.n)])
-        ## Slurry production and profit
-        self.prod = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)])
-        self.prof = np.array([0 for k in range(0,self.n)])
-        ## Farm selection from top% production
+                            random.uniform(0, 100)) for k in range(0,self.n)]) # farm locations
+        self.prod = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)]) # farm production
+        self.g_demand = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)]) # farms demand of fertilizer
+        self.g_capacity = copy.deepcopy(self.prod) # capacity of fertilizer
+        self.prof = np.array([0 for k in range(0,self.n)]) # farm profit from fertilizer sent back from p2
+        self.g_stockout = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)]) # farm stockout costs
+
+        ### Farm selection from top% production
         self.g_cand_idx = (self.prod > np.percentile(self.prod, (1-self.perc_p1)*100)).nonzero()[0]
         self.g_candidates = self.g[self.g_cand_idx]
-        ## P1 location
+
+        ## P1
         self.p1_plain = np.array([(random.uniform(0, 100),
                                    random.uniform(0, 100)) for k in range(0,self.m)])
-        self.p1 = np.concatenate([self.g_candidates, self.p1_plain])
-        ## Inyection points location and candidates selection
+        self.p1 = np.concatenate([self.g_candidates, self.p1_plain]) # total drying plants candidates location
+        self.delta = random.uniform(0,1) # Portion of slurry converted into dried product.
+        self.p1_thresh = np.array([random.randrange(50000, 100000+1) for n1 in self.p1]) # Threshold of p1s
+        self.p1_capacity = np.array([random.randrange(2000, 200000+1)
+                                     for k in range(0,len(self.p1))]) # capacity of slurry for p1s
+        self.f1 = np.array([random.randrange(50000, 100000+1) for n1 in self.p1]) # Set up costs of p1
+
+        ## Inyection points
         self.i = np.array([(random.uniform(0, 100),
-                            random.uniform(0, 100)) for k in range(0,self.r)])
-        self.i_cand_idx = np.random.choice(list(range(0,self.r)) , 
+                            random.uniform(0, 100)) for k in range(0,self.r)]) # Inyection points locations
+        self.i_demand = np.array([random.randrange(12000, 1200000+1)
+                                     for k in range(0,self.r)]) # demand of metane for inyection points
+        self.i_capacity = np.array([random.randrange(12000, 1200000+1)
+                                     for k in range(0,self.r)]) # capacity of metane for inyection points
+
+        ### Inyection points selection from perc_p2
+        self.i_cand_idx = np.random.choice(list(range(0,self.r)) ,
                                            size = math.floor(self.r*self.perc_p2), replace = False)
         self.i_candidates = self.i[self.i_cand_idx]
-        ## P2 location
+
+        ## P2
         self.p2_plain = np.array([(random.uniform(0, 100),
                                    random.uniform(0, 100)) for k in range(0,self.l)])   
-        self.p2 = np.concatenate([self.i_candidates, self.p2_plain])
-        
-        # Generamos las matrices de costes
-        self.costs_gp1 = np.array([[eu_distance(n1,n2) for n2 in self.p1] for n1 in self.g])
-        self.costs_p1p2 = np.array([[eu_distance(n1,n2) for n2 in self.p2] for n1 in self.p1])
-        self.costs_p2r = np.array([[eu_distance(n1,n2) for n2 in self.i] for n1 in self.p2])
-        self.costs_p2g = np.array([[eu_distance(n1,n2) for n2 in self.g] for n1 in self.p2])
+        self.p2 = np.concatenate([self.i_candidates, self.p2_plain]) # total metane plants candidates location
+        self.gamma1 = random.uniform(0,1) # Portion of dried product converted into metane.
+        self.gamma2 = random.uniform(0,1) # Portion of dried product converted into fertilizer.
+        self.p2_thresh = np.array([random.randrange(500000, 1000000+1) for n2 in self.p2]) # # Threshold of p2s
+        self.p2_capacity = np.array([random.randrange(6000, 600000+1)
+                                     for k in range(0,len(self.p2))]) # capacity of dried slurry for p2s
+        self.f2 = np.array([random.randrange(500000, 1000000+1) for n2 in self.p2]) # Set up costs of p2
+        self.p2_overstock = np.array([random.randrange(500000, 1000000+1) for n2 in self.p2]) # Overstock costs of p2
 
-        # Set up costs of p1 and p2
-        self.f1 = np.array([random.randrange(50000, 100000+1) for n1 in self.p1])
-        self.f2 = np.array([random.randrange(500000, 1000000+1) for n2 in self.p2])
+        ## Mixed attributes
+        self.costs_gp1 = np.array([[eu_distance(n1,n2) for n2 in self.p1] for n1 in self.g]) # transportation costs from farms to p1
+        self.costs_p1p2 = np.array([[eu_distance(n1,n2) for n2 in self.p2] for n1 in self.p1]) # transportation costs from p1 to p2
+        self.costs_p2r = np.array([[eu_distance(n1,n2) for n2 in self.i] for n1 in self.p2])  # transportation costs from p2 to inyection points
+        self.costs_p2g = np.array([[eu_distance(n1,n2) for n2 in self.g] for n1 in self.p2]) # transportation costs from p2 to farms
 
-        # Proportions of transforming products.
-        self.delta = random.uniform(0,1)
-        self.gamma1 = random.uniform(0,1)
-        self.gamma2 = random.uniform(0,1)
 
-        # Capacities
-        self.g_capacity = copy.deepcopy(self.prod)
-        self.p1_capacity = np.array([random.randrange(2000, 200000+1) 
-                                     for k in range(0,len(self.p1))])
-        self.p2_capacity = np.array([random.randrange(6000, 600000+1) 
-                                     for k in range(0,len(self.p2))])
-        self.i_capacity = np.array([random.randrange(12000, 1200000+1) 
-                                     for k in range(0,self.r)])
-        # Demands
+
         
         
 
@@ -121,7 +132,8 @@ class Instance:
             if save:
                 fig_number = len([k for k in os.listdir('./figures/') if self.filename in k])
                 farm_plot.write_html(f'./figures/{self.filename}_{fig_number}.html')
-            return(farm_plot)
+            else:
+                return(farm_plot)
         else:
             # prepare lists
             model_vars = [var for var in model.getVars() if var.X >= 0.1] # optimize filtering
@@ -290,7 +302,8 @@ class Instance:
             if save:
                 fig_number = len([k for k in os.listdir('./figures/') if self.filename in k])
                 farm_plot.write_html(f'./figures/{self.filename}_{fig_number}.html')
-            return(farm_plot,[open_p1_df,open_p2_df]+
+            else:
+                return(farm_plot,[open_p1_df,open_p2_df]+
                   [x1_sols_df,x2_sols_df,z1_sols_df,z2_sols_df]) # devolver las matrices de la solución
         
         
