@@ -6,13 +6,6 @@ import gurobipy as gp
 from gurobipy import GRB
 
 
-# Distancia euclídea
-def eu_distance(a,b):
-    """
-    Euclidean distance between points a and b.
-    """
-    return (sqrt((b[0]-a[0])**2+(b[1]-a[1])**2))
-
 # Función para guardar una instancia
 def save_instance(filename, instance): 
     """
@@ -54,8 +47,8 @@ def model_instance(instance,agg=True):
     goal = gp.LinExpr()
 
     ## Set up costs
-    goal.addTerms(instance.f1, y1.values())
-    goal.addTerms(instance.f2, y2.values())
+    goal.addTerms([instance.f1]*instance.n, y1.values())
+    goal.addTerms([instance.f2]*instance.n, y2.values())
 
     ## Distribution costs
     cost1 = gp.LinExpr((instance.costs_gp1[i,j],x1[i,j]) for i in range(instance.n) for j in range(len(instance.p1)))
@@ -63,16 +56,9 @@ def model_instance(instance,agg=True):
     cost3 = gp.LinExpr((instance.costs_p2r[k,s],z1[k,s]) for k in range(len(instance.p2)) for s in range(instance.r))
     cost4 = gp.LinExpr((instance.costs_p2g[k,i],z2[k,i]) for k in range(len(instance.p2)) for i in range(instance.n))
 
-    ## Stockout/overstock costs
-    cost5 = gp.quicksum(instance.g_stockout[i]*(instance.g_demand[i] - gp.quicksum(z2[k,i] for k in range(len(instance.p2)))) for i in range(instance.n))
-    cost6 = gp.quicksum(instance.p2_overstock[k]*(
-        instance.gamma2*gp.quicksum(x2[j,k] for j in range(len(instance.p1))) - gp.quicksum(z2[k,i] for i in range(instance.n))) for k in range(len(instance.p2)))
-
-    ## Profit
-    profit = gp.LinExpr((-1*instance.prof[i],z2[k,i]) for k in range(len(instance.p2)) for i in range(instance.n))
 
     ## Set objective
-    final_goal = gp.quicksum([goal,cost1,cost2,cost3,cost4,cost5,cost6,profit])
+    final_goal = gp.quicksum([goal,cost1,cost2,cost3,cost4])
     m . setObjective ( final_goal, GRB . MINIMIZE )
 
     # Add constraints
@@ -80,30 +66,18 @@ def model_instance(instance,agg=True):
     ## Desde las granjas se envía todo lo que se produce
     m . addConstrs(((gp.quicksum(x1[i,j] for j in range(len(instance.p1)))) == instance.prod[i] for i in range(instance.n)), name='farms-flow')
     ## Lo que manda una granja a una p1 no puede ser mayor que la capacidad de la misma
-    m . addConstrs(((gp.quicksum(x1[i,j] for i in range(instance.n))) <= (instance.p1_capacity[j] * y1[j]) for j in range(len(instance.p1))), name='p1-capacity')
-    ## Lo que manda una granja a una p1 no puede ser menor que un humbral dado
-    m . addConstrs(((gp.quicksum(x1[i,j] for i in range(instance.n))) >= (instance.p1_thresh[j] * y1[j]) for j in range(len(instance.p1))), name='p1-threshold')
+    m . addConstrs(((gp.quicksum(x1[i,j] for i in range(instance.n))) <= (instance.total_prod * y1[j]) for j in range(len(instance.p1))), name='p1-capacity')
     # Se manda a p2 todo lo que llega a p1, escalado por delta
     m . addConstrs(((gp.quicksum(x2[j,k] for k in range(len(instance.p2)))) ==
                     (gp.quicksum(instance.delta * x1[i,j] for i in range(instance.n))) for j in range(len(instance.p1))), name='p1-flow')
     # A una p2 como mucho puede mandarse la capacidad de la p2
-    m . addConstrs(((gp.quicksum(x2[j,k] for j in range(len(instance.p1)))) <= (instance.p2_capacity[k] * y2[k]) for k in range(len(instance.p2))), name='p2-capacity')
-    # A una p2 como mínimo debe enviarse un humbral dado
-    m . addConstrs(((gp.quicksum(x2[j,k] for j in range(len(instance.p1)))) >= (instance.p2_thresh[k] * y2[k]) for k in range(len(instance.p2))), name='p2-threshold')
+    m . addConstrs(((gp.quicksum(x2[j,k] for j in range(len(instance.p1)))) <= (instance.delta*instance.total_prod* y2[k]) for k in range(len(instance.p2))), name='p2-capacity')
     # Lo que se manda a los puntos de inyección es lo que llega a p2, escalado por gamma1
     m . addConstrs(((gp.quicksum(z1[k,s] for s in range(instance.r))) ==
                     (gp.quicksum(instance.gamma1 * x2[j,k] for j in range(len(instance.p1)))) for k in range(len(instance.p2))), name='p2r-flow')
-    # A cada punto de inyección hay que mandar al menos una demanda mínima
-    m . addConstrs(((gp.quicksum(z1[k,s] for k in range(len(instance.p2)))) >= instance.i_demand[s] for s in range(instance.r)), name='r-demand')
-    # A cada punto de inyección no se puede enviar más que su capacidad
-    m . addConstrs(((gp.quicksum(z1[k,s] for k in range(len(instance.p2)))) <= instance.i_capacity[s] for s in range(instance.r)), name='r-capacity')
     # El fertilizante que se manda a las granjas es lo que llega a p2, escalado por gamma2
-    m . addConstrs(((gp.quicksum(z2[k,i] for i in range(instance.n))) <=
+    m . addConstrs(((gp.quicksum(z2[k,i] for i in range(instance.n))) ==
                     (gp.quicksum(instance.gamma2 * x2[j,k] for j in range(len(instance.p1)))) for k in range(len(instance.p2))), name='p2g-flow')
-    # A cada granja hay que mandar al menos una demanda mínima de fertilizante
-    m . addConstrs(((gp.quicksum(z2[k,i] for k in range(len(instance.p2)))) >= instance.g_demand[i] for i in range(instance.n)), name='g-demand')
-    # A cada granja no se puede enviar más que su capacidad de fertilizante
-    m . addConstrs(((gp.quicksum(z2[k,i] for k in range(len(instance.p2)))) <= instance.g_capacity[i] for i in range(instance.n)), name='g-capacity')
 
     return(m)
 

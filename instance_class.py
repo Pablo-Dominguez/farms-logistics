@@ -15,80 +15,46 @@ class Instance:
     """
     This is the class Instance. Add more description...
     """
-    def __init__(self, n, m,l,r, perc_p1 = 0.10, perc_p2 = 0.10,seed=1998):
+    def __init__(self, n,costs_order_f1=1,costs_order_f2=1,seed=1998):
 
         # Inicializamos los parámetros
-        self.n = n # nº granjas
-        self.perc_p1 = perc_p1
-        self.m = m # nº de plantas p1 (además de las granjas candidatas a p1, definidas por perc_p1)
-        self.r = r # nº de puntos de inyección
-        self.perc_p2 = perc_p2
-        self.l = l # nº de plantas p2 (además de las puntos de inyección candidatos a p2, definidos por perc_p2)
+        self.n = n # nº total de puntos a generar
+        self.m = n # nº total de puntos a generar
+        self.l = n # nº total de puntos a generar
+        self.r = n # nº total de puntos a generar
         self.seed = seed
         random.seed(self.seed)
-        self.filename = f'instance_{n}-{m}-{l}-{r}_{datetime.now().strftime("%Y%m%d-%H%M")}'
+        self.filename = f'instance{n}_{datetime.now().strftime("%Y%m%d-%H%M")}'
+
 
 
         # Generamos atributos
 
         ## Farms
-        self.g = np.array([(random.uniform(0, 100),
-                            random.uniform(0, 100)) for k in range(0,self.n)]) # farm locations
+        self.g = np.array([(random.uniform(0, 1),
+                            random.uniform(0, 1)) for k in range(0,self.n)]) # farm locations
         self.prod = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)]) # farm production
-        self.g_demand = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)]) # farms demand of fertilizer
-        self.g_capacity = copy.deepcopy(self.prod) # capacity of fertilizer
-        self.prof = np.array([0 for k in range(0,self.n)]) # farm profit from fertilizer sent back from p2
-        self.g_stockout = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)]) # farm stockout costs
-
-        ### Farm selection from top% production
-        self.g_cand_idx = (self.prod > np.percentile(self.prod, (1-self.perc_p1)*100)).nonzero()[0]
-        self.g_candidates = self.g[self.g_cand_idx]
+        self.total_prod = sum(self.prod)
 
         ## P1
-        self.p1_plain = np.array([(random.uniform(0, 100),
-                                   random.uniform(0, 100)) for k in range(0,self.m)])
-        self.p1 = np.concatenate([self.g_candidates, self.p1_plain]) # total drying plants candidates location
+        self.p1 = copy.deepcopy(self.g) # total drying plants candidates location
         self.delta = random.uniform(0,1) # Portion of slurry converted into dried product.
-        self.p1_thresh = np.array([random.randrange(50000, 100000+1) for n1 in self.p1]) # Threshold of p1s
-        self.p1_capacity = np.array([random.randrange(2000, 200000+1)
-                                     for k in range(0,len(self.p1))]) # capacity of slurry for p1s
-        self.f1 = np.array([random.randrange(50000, 100000+1) for n1 in self.p1]) # Set up costs of p1
+        self.f1 =  math.floor(math.sqrt(self.n))/(10**costs_order_f1)# Set up costs of p1
 
         ## Inyection points
-        self.i = np.array([(random.uniform(0, 100),
-                            random.uniform(0, 100)) for k in range(0,self.r)]) # Inyection points locations
-        self.i_demand = np.array([random.randrange(12000, 1200000+1)
-                                     for k in range(0,self.r)]) # demand of metane for inyection points
-        self.i_capacity = np.array([random.randrange(12000, 1200000+1)
-                                     for k in range(0,self.r)]) # capacity of metane for inyection points
-
-        ### Inyection points selection from perc_p2
-        self.i_cand_idx = np.random.choice(list(range(0,self.r)) ,
-                                           size = math.floor(self.r*self.perc_p2), replace = False)
-        self.i_candidates = self.i[self.i_cand_idx]
+        self.i = copy.deepcopy(self.g) # Inyection points locations
 
         ## P2
-        self.p2_plain = np.array([(random.uniform(0, 100),
-                                   random.uniform(0, 100)) for k in range(0,self.l)])   
-        self.p2 = np.concatenate([self.i_candidates, self.p2_plain]) # total metane plants candidates location
+        self.p2 = copy.deepcopy(self.g) # total metane plants candidates location
         self.gamma1 = random.uniform(0,1) # Portion of dried product converted into metane.
         self.gamma2 = random.uniform(0,1) # Portion of dried product converted into fertilizer.
-        self.p2_thresh = np.array([random.randrange(500000, 1000000+1) for n2 in self.p2]) # # Threshold of p2s
-        self.p2_capacity = np.array([random.randrange(6000, 600000+1)
-                                     for k in range(0,len(self.p2))]) # capacity of dried slurry for p2s
-        self.f2 = np.array([random.randrange(500000, 1000000+1) for n2 in self.p2]) # Set up costs of p2
-        self.p2_overstock = np.array([random.randrange(500000, 1000000+1) for n2 in self.p2]) # Overstock costs of p2
+        self.f2 = math.floor(math.sqrt(self.n))/(10**costs_order_f2) # Set up costs of p2
 
         ## Mixed attributes
-        self.costs_gp1 = np.array([[eu_distance(n1,n2) for n2 in self.p1] for n1 in self.g]) # transportation costs from farms to p1
-        self.costs_p1p2 = np.array([[eu_distance(n1,n2) for n2 in self.p2] for n1 in self.p1]) # transportation costs from p1 to p2
-        self.costs_p2r = np.array([[eu_distance(n1,n2) for n2 in self.i] for n1 in self.p2])  # transportation costs from p2 to inyection points
-        self.costs_p2g = np.array([[eu_distance(n1,n2) for n2 in self.g] for n1 in self.p2]) # transportation costs from p2 to farms
-
-
-
-        
-        
+        self.costs_gp1 = np.array([np.linalg.norm(self.g - n2, ord=2, axis=1) for n2 in self.p1]) # transportation costs from farms to p1
+        self.costs_p1p2 = copy.deepcopy(self.costs_gp1) # transportation costs from p1 to p2
+        self.costs_p2r = copy.deepcopy(self.costs_gp1)  # transportation costs from p2 to inyection points
+        self.costs_p2g = copy.deepcopy(self.costs_gp1) # transportation costs from p2 to farms
 
     def plot_instance(self, model=None, save=False):
         
@@ -127,8 +93,8 @@ class Instance:
             
             plot_df = pd.concat([farms_df,p1_df,p2_df,iny_df], ignore_index = True)
             farm_plot = px.scatter(plot_df, x="x", y="y", color_discrete_sequence=['#060606','#BF4040','#1980FB', '#FED138'],color='type', symbol="type")
-            farm_plot.update_xaxes(range=[-2, 102])
-            farm_plot.update_yaxes(range=[-2, 102])
+            farm_plot.update_xaxes(range=[-0.02, 1.02])
+            farm_plot.update_yaxes(range=[-0.02, 1.02])
             if save:
                 fig_number = len([k for k in os.listdir('./figures/') if self.filename in k])
                 farm_plot.write_html(f'./figures/{self.filename}_{fig_number}.html')
@@ -180,8 +146,8 @@ class Instance:
 
             plot_df = pd.concat([farms_df,open_p1_df.data,open_p2_df.data,iny_df], ignore_index = True)
             farm_plot = px.scatter(plot_df, x="x", y="y", color_discrete_sequence=['#060606','#BF4040','#1980FB', '#FED138'],color='type', symbol="type")
-            farm_plot.update_xaxes(range=[-2, 102])
-            farm_plot.update_yaxes(range=[-2, 102])
+            farm_plot.update_xaxes(range=[-0.02, 1.02])
+            farm_plot.update_yaxes(range=[-0.02, 1.02])
             
             # Marking of plants
             farm_plot.update_traces(marker = dict(size=12, opacity= 0.6),selector = dict(name='p1'))
@@ -250,20 +216,19 @@ class Instance:
                 # Update farms traces
 
                 d = {'farm_idx': x1_sols_df.data['farm_idx'],
-                     'prod': self.prod,
-                     'prof': self.prof}
+                     'prod': self.prod}
                 df = pd.DataFrame(d)
 
-                new_customdatadf  = np.stack((df['farm_idx'], df['prod'], df['prof']), axis=-1)
+                new_customdatadf  = np.stack((df['farm_idx'], df['prod']), axis=-1)
 
 
                 farm_plot.update_traces(selector = dict(name = 'farm'),
                                 customdata = new_customdatadf,
-                                hovertemplate = ' farm_idx: %{customdata[0]} <br> prod: %{customdata[1]:.2f} <br> prof: %{customdata[2]:.2f}')
+                                hovertemplate = ' farm_idx: %{customdata[0]} <br> prod: %{customdata[1]:.2f} <br> ')
                 # Update p1 traces
 
                 d = {'p1_idx': y1_sols_index,
-                     'setup-cost': self.f1[y1_sols_index],
+                     'setup-cost': [self.f1]*len(y1_sols_index),
                      'delta': [self.delta]*len(y1_sols_index)}
                 df = pd.DataFrame(d)
 
@@ -276,7 +241,7 @@ class Instance:
                 # Update p2 traces
 
                 d = {'p2_idx': y2_sols_index,
-                     'setup-cost': self.f2[y2_sols_index],
+                     'setup-cost': [self.f2]*len(y2_sols_index),
                      'gamma1': [self.gamma1]*len(y2_sols_index),
                      'gamma2': [self.gamma2]*len(y2_sols_index)}
                 df = pd.DataFrame(d)
