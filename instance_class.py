@@ -31,15 +31,15 @@ class Instance:
         # Generamos atributos
 
         ## Farms
-        self.g = np.array([(random.uniform(0, 1),
-                            random.uniform(0, 1)) for k in range(0,self.n)]) # farm locations
+        self.g = np.array([(random.uniform(0, 100),
+                            random.uniform(0, 100)) for k in range(0,self.n)]) # farm locations
         self.prod = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)]) # farm production
         self.total_prod = sum(self.prod)
 
         ## P1
         self.p1 = copy.deepcopy(self.g) # total drying plants candidates location
         self.delta = random.uniform(0,1) # Portion of slurry converted into dried product.
-        self.f1 =  math.floor(math.sqrt(self.n))/(10**costs_order_f1)# Set up costs of p1
+        self.f1 =  math.floor(math.sqrt(self.total_prod))/(10**costs_order_f1)# Set up costs of p1
 
         ## Inyection points
         self.i = copy.deepcopy(self.g) # Inyection points locations
@@ -48,7 +48,7 @@ class Instance:
         self.p2 = copy.deepcopy(self.g) # total metane plants candidates location
         self.gamma1 = random.uniform(0,1) # Portion of dried product converted into metane.
         self.gamma2 = random.uniform(0,1) # Portion of dried product converted into fertilizer.
-        self.f2 = math.floor(math.sqrt(self.n))/(10**costs_order_f2) # Set up costs of p2
+        self.f2 = math.floor(math.sqrt(self.total_prod))/(10**costs_order_f2) # Set up costs of p2
 
         ## Mixed attributes
         self.costs_gp1 = np.array([np.linalg.norm(self.g - n2, ord=2, axis=1) for n2 in self.p1]) # transportation costs from farms to p1
