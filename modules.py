@@ -25,7 +25,7 @@ def load_instance(filename):
     print("File loaded.")
 
 
-def model_instance(instance,agg=True):
+def model_instance(instance,split_plants=False):
     """
     This function creates the model for the given instance. Note that an instance needs to have a filename property in order for this function to work. You can assign it as instance.filename = "some_name" or saving the instance using the save_instance function.
 
@@ -78,6 +78,9 @@ def model_instance(instance,agg=True):
     # El fertilizante que se manda a las granjas es lo que llega a p2, escalado por gamma2
     m . addConstrs(((gp.quicksum(z2[k,i] for i in range(instance.n))) ==
                     (gp.quicksum(instance.gamma2 * x2[j,k] for j in range(len(instance.p1)))) for k in range(len(instance.p2))), name='p2g-flow')
+    if split_plants:
+        # No permitimos que haya p1 y p2 en el mismo lugar.
+        m . addConstrs((y1[j]+y2[j] <= 1 for j in range(len(instance.p2))), name='split-plants')
 
     return(m)
 
