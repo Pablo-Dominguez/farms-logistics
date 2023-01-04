@@ -25,7 +25,7 @@ def load_instance(filename):
     print("File loaded.")
 
 
-def model_instance(instance,split_plants=False):
+def model_instance(instance,split_plants=True):
     """
     This function creates the model for the given instance. Note that an instance needs to have a filename property in order for this function to work. You can assign it as instance.filename = "some_name" or saving the instance using the save_instance function.
 
