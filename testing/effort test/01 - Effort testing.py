@@ -41,8 +41,8 @@ while max_runtime <= 998:
         max_runtime = temp_instance_model.Runtime if max_runtime < temp_instance_model.Runtime else max_runtime
     n_vec.append(n)
     print(f" => Max runtime of this Ao5 n ({max_runtime})")
-    MIPGap_vec.append(round(sum(temp_MIPGap_vec)/5),2)
-    Runtime_vec.append(round(sum(temp_Runtime_vec)/5),2)
+    MIPGap_vec.append(round(sum(temp_MIPGap_vec)/5,2))
+    Runtime_vec.append(round(sum(temp_Runtime_vec)/5,2))
     n = n + 25
     
 test_data = {'n': n_vec,
