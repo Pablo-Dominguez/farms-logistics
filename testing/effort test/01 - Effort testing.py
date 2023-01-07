@@ -25,7 +25,7 @@ n_vec = []
 MIPGap_vec = []
 Runtime_vec = []
 
-while max_runtime <= 998:
+while max_runtime <= (30*60-2):
     print("===============================================================")
     print(f" n = {n} \n")
     temp_MIPGap_vec = []
@@ -34,7 +34,7 @@ while max_runtime <= 998:
         print(f" => Seed ({rand_seed})")
         temp_instance = Instance(n,seed=rand_seed)
         temp_instance_model = model_instance(temp_instance)
-        temp_instance_model.Params.TimeLimit = 1000
+        temp_instance_model.Params.TimeLimit = 30*60
         temp_instance_model.optimize()
         temp_MIPGap_vec.append(temp_instance_model.MIPGap)
         temp_Runtime_vec.append(temp_instance_model.Runtime)
@@ -51,5 +51,5 @@ test_data = {'n': n_vec,
 
 # Create DataFrame
 test_data_df = pd.DataFrame(test_data)
-test_data_df.to_excel(r'./effort_results.xlsx', index=False)
+test_data_df.to_excel(r'./effort_results_vm.xlsx', index=False)
 
