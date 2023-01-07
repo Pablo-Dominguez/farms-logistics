@@ -15,7 +15,7 @@ class Instance:
     """
     This is the class Instance. Add more description...
     """
-    def __init__(self, n,costs_order_f1=1,costs_order_f2=1,seed=1998):
+    def __init__(self, n,a = 100, b = 10000,costs_order_f1=1,costs_order_f2=1,seed=1998):
 
         # Inicializamos los parámetros
         self.n = n # nº total de puntos a generar
@@ -33,7 +33,7 @@ class Instance:
         ## Farms
         self.g = np.array([(random.uniform(0, 100),
                             random.uniform(0, 100)) for k in range(0,self.n)]) # farm locations
-        self.prod = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)]) # farm production
+        self.prod = np.array([random.randrange(a, b+1) for k in range(0,self.n)]) # farm production
         self.total_prod = sum(self.prod)
 
         ## P1
