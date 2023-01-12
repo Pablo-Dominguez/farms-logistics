@@ -25,7 +25,7 @@ random.seed(314)
 
 
 
-k = 200 #test of size k = n 
+k = 75 #test of size k = n 
 ranges = [(100,1000),(1000,10000),(10000,100000),(100000,500000)]
 parameters = list(range(-4,5))
 attributes = ["MIPGap","Runtime","nopenp1","nopenp2"]
@@ -34,17 +34,17 @@ save_path = f'./vm_instance_size{k}'
 test_dfs = {}
 
 for (p,q) in ranges:
-    print(f"=> Starting range ({p},{q})")
+    print(f"\n=> Starting range ({p},{q}) =========================================================================\n")
     pq_data = {}
     for att in attributes:
         pq_data[att] = {}
     for f1 in parameters:
-        print(f"\t => Starting parameter f1 ({f1})")
+        print(f"\n\t => Starting parameter f1 ({f1}) =========================================================================\n")
         f1col_vecs = {}
         for att in attributes:
             f1col_vecs[att] = [] 
         for f2 in parameters:
-            print(f"\t \t => Starting parameter f2 ({f2})")
+            print(f"\n\t \t => Starting parameter f2 ({f2}) =========================================================================\n")
             temp_instance = Instance(k, a=p,b=q,costs_order_f1=f1,costs_order_f2=f2,seed=314)
             temp_instance_model = model_instance(temp_instance)
 #             temp_instance_model.Params.TimeLimit = 1000
