@@ -15,7 +15,7 @@ class Instance:
     """
     This is the class Instance. Add more description...
     """
-    def __init__(self, n,costs_order_f1=1,costs_order_f2=1,seed=1998):
+    def __init__(self, n,a = 100, b = 10000,costs_order_f1=1,costs_order_f2=1,seed=1998):
 
         # Inicializamos los parámetros
         self.n = n # nº total de puntos a generar
@@ -31,15 +31,15 @@ class Instance:
         # Generamos atributos
 
         ## Farms
-        self.g = np.array([(random.uniform(0, 1),
-                            random.uniform(0, 1)) for k in range(0,self.n)]) # farm locations
-        self.prod = np.array([random.randrange(100, 10000+1) for k in range(0,self.n)]) # farm production
+        self.g = np.array([(random.uniform(0, 100),
+                            random.uniform(0, 100)) for k in range(0,self.n)]) # farm locations
+        self.prod = np.array([random.randrange(a, b+1) for k in range(0,self.n)]) # farm production
         self.total_prod = sum(self.prod)
 
         ## P1
         self.p1 = copy.deepcopy(self.g) # total drying plants candidates location
         self.delta = random.uniform(0,1) # Portion of slurry converted into dried product.
-        self.f1 =  math.floor(math.sqrt(self.n))/(10**costs_order_f1)# Set up costs of p1
+        self.f1 =  math.floor(math.sqrt(self.total_prod))/(10**costs_order_f1)# Set up costs of p1
 
         ## Inyection points
         self.i = copy.deepcopy(self.g) # Inyection points locations
@@ -48,7 +48,7 @@ class Instance:
         self.p2 = copy.deepcopy(self.g) # total metane plants candidates location
         self.gamma1 = random.uniform(0,1) # Portion of dried product converted into metane.
         self.gamma2 = random.uniform(0,1) # Portion of dried product converted into fertilizer.
-        self.f2 = math.floor(math.sqrt(self.n))/(10**costs_order_f2) # Set up costs of p2
+        self.f2 = math.floor(math.sqrt(self.total_prod))/(10**costs_order_f2) # Set up costs of p2
 
         ## Mixed attributes
         self.costs_gp1 = np.array([np.linalg.norm(self.g - n2, ord=2, axis=1) for n2 in self.p1]) # transportation costs from farms to p1
@@ -93,8 +93,8 @@ class Instance:
             
             plot_df = pd.concat([farms_df,p1_df,p2_df,iny_df], ignore_index = True)
             farm_plot = px.scatter(plot_df, x="x", y="y", color_discrete_sequence=['#060606','#BF4040','#1980FB', '#FED138'],color='type', symbol="type")
-            farm_plot.update_xaxes(range=[-0.02, 1.02])
-            farm_plot.update_yaxes(range=[-0.02, 1.02])
+            farm_plot.update_xaxes(range=[-2, 102])
+            farm_plot.update_yaxes(range=[-2, 102])
             if save:
                 fig_number = len([k for k in os.listdir('./figures/') if self.filename in k])
                 farm_plot.write_html(f'./figures/{self.filename}_{fig_number}.html')
@@ -102,52 +102,57 @@ class Instance:
                 return(farm_plot)
         else:
             # prepare lists
-            model_vars = [var for var in model.getVars() if var.X >= 0.1] # optimize filtering
+            model_vars = model_vars = [(index,var) for (index,var) in enumerate(model.getVars()) if var.X >= 0.1] # optimize filtering
             # Create solutions df
-            y1_sols_index = [int(var.VarName.split('[')[-1][:-1]) for var in model_vars if 'y1' in var.VarName]
-            y2_sols_index = [int(var.VarName.split('[')[-1][:-1]) for var in model_vars if 'y2' in var.VarName]
+            y1_sols_index = [int(var.VarName.split('[')[-1][:-1]) for (index,var) in model_vars if 'y1' in var.VarName]
+            y2_sols_index = [int(var.VarName.split('[')[-1][:-1]) for (index,var) in model_vars if 'y2' in var.VarName]
             x1_sols = [[int(x) for x in var.VarName.split('[')[-1][:-1].split(',')]+[var.X]
-                       for var in model_vars if 'x1' in var.VarName]
+                       for (index,var) in model_vars if 'x1' in var.VarName]
             x1_sols_df = pd.DataFrame(columns=['farm_idx', 'p1_idx','slry_amt'], data=x1_sols)
             x1_sols_df = x1_sols_df.style.set_caption('Amount of slurry delivered from farms to opened drying plants.')
             x2_sols = [[int(x) for x in var.VarName.split('[')[-1][:-1].split(',')]+[var.X]
-                       for var in model_vars if 'x2' in var.VarName]
+                       for (index,var) in model_vars if 'x2' in var.VarName]
             x2_sols_df = pd.DataFrame(columns=['p1_idx', 'p2_idx','drslry_amt'], data=x2_sols)
             x2_sols_df = x2_sols_df.style.set_caption('Amount of dried product delivered from opened drying plants (p1) to opened metane plants (p2).')
             z1_sols = [[int(x) for x in var.VarName.split('[')[-1][:-1].split(',')]+[var.X]
-                       for var in model_vars if 'z1' in var.VarName]
+                       for (index,var) in model_vars if 'z1' in var.VarName]
             z1_sols_df = pd.DataFrame(columns=['p2_idx', 'iny_idx','ch4_amt'], data=z1_sols)
             z1_sols_df = z1_sols_df.style.set_caption('Amount of metane delivered from opened metane plants (p2) to injection points.')
             z2_sols = [[int(x) for x in var.VarName.split('[')[-1][:-1].split(',')]+[var.X]
-                       for var in model_vars if 'z2' in var.VarName]
+                       for (index,var) in model_vars if 'z2' in var.VarName]
             z2_sols_df = pd.DataFrame(columns=['p2_idx', 'farm_idx','fert_amt'], data=z2_sols)
             z2_sols_df = z2_sols_df.style.set_caption('Amount of fertilizer delivered from opened metane plants (p2) back to farms.')
             
             # Create df for plot
             # initialize data of lists.
             sols_p1 = [self.p1[index] for index in y1_sols_index]
-            data_p1 = {'x': [t[0] for t in sols_p1],
-                          'y': [t[1] for t in sols_p1],
-                          'type': ['p1']*len(sols_p1)}
+            data_p1 = {'idx': y1_sols_index,
+                       'x': [t[0] for t in sols_p1],
+                       'y': [t[1] for t in sols_p1],
+                       'type': ['p1']*len(sols_p1)}
 
             # Create DataFrame
             open_p1_df = pd.DataFrame(data_p1) # opened p1s
+            open_p1_df.set_index("idx", inplace = True)
             open_p1_df = open_p1_df.style.set_caption('Opened p1s')
+
             # initialize data of lists.
             sols_p2 = [self.p2[index] for index in y2_sols_index]
-            data_p2 = {'x': [t[0] for t in sols_p2],
-                          'y': [t[1] for t in sols_p2],
-                          'type': ['p2']*len(sols_p2)}
+            data_p2 = {'idx': y2_sols_index,
+                        'x': [t[0] for t in sols_p2],
+                        'y': [t[1] for t in sols_p2],
+                        'type': ['p2']*len(sols_p2)}
 
             # Create DataFrame
             open_p2_df = pd.DataFrame(data_p2)
+            open_p2_df.set_index("idx", inplace = True)
             open_p2_df = open_p2_df.style.set_caption('Opened p2s')
             
 
             plot_df = pd.concat([farms_df,open_p1_df.data,open_p2_df.data,iny_df], ignore_index = True)
             farm_plot = px.scatter(plot_df, x="x", y="y", color_discrete_sequence=['#060606','#BF4040','#1980FB', '#FED138'],color='type', symbol="type")
-            farm_plot.update_xaxes(range=[-0.02, 1.02])
-            farm_plot.update_yaxes(range=[-0.02, 1.02])
+            farm_plot.update_xaxes(range=[-2, 102])
+            farm_plot.update_yaxes(range=[-2, 102])
             
             # Marking of plants
             farm_plot.update_traces(marker = dict(size=12, opacity= 0.6),selector = dict(name='p1'))
@@ -212,57 +217,57 @@ class Instance:
 #                 lst_lines=tuple(ply_lines.values())
 #                 farm_plot.update_layout(shapes=farm_plot.layout.shapes+lst_lines)
                 
-                ## Updating traces
-                # Update farms traces
+            ## Updating traces
+            # Update farms traces
 
-                d = {'farm_idx': x1_sols_df.data['farm_idx'],
-                     'prod': self.prod}
-                df = pd.DataFrame(d)
+            d = {'farm_idx': x1_sols_df.data['farm_idx'],
+                    'prod': self.prod}
+            df = pd.DataFrame(d)
 
-                new_customdatadf  = np.stack((df['farm_idx'], df['prod']), axis=-1)
-
-
-                farm_plot.update_traces(selector = dict(name = 'farm'),
-                                customdata = new_customdatadf,
-                                hovertemplate = ' farm_idx: %{customdata[0]} <br> prod: %{customdata[1]:.2f} <br> ')
-                # Update p1 traces
-
-                d = {'p1_idx': y1_sols_index,
-                     'setup-cost': [self.f1]*len(y1_sols_index),
-                     'delta': [self.delta]*len(y1_sols_index)}
-                df = pd.DataFrame(d)
-
-                new_customdatadf  = np.stack((df['p1_idx'], df['setup-cost'], df['delta']), axis=-1)
+            new_customdatadf  = np.stack((df['farm_idx'], df['prod']), axis=-1)
 
 
-                farm_plot.update_traces(selector = dict(name = 'p1'),
-                                customdata = new_customdatadf,
-                                hovertemplate = ' p1_idx: %{customdata[0]} <br> setup-cost: %{customdata[1]:.2f} <br> delta: %{customdata[2]:.4f}')
-                # Update p2 traces
+            farm_plot.update_traces(selector = dict(name = 'farm'),
+                            customdata = new_customdatadf,
+                            hovertemplate = ' farm_idx: %{customdata[0]} <br> prod: %{customdata[1]:.2f} <br> ')
+            # Update p1 traces
 
-                d = {'p2_idx': y2_sols_index,
-                     'setup-cost': [self.f2]*len(y2_sols_index),
-                     'gamma1': [self.gamma1]*len(y2_sols_index),
-                     'gamma2': [self.gamma2]*len(y2_sols_index)}
-                df = pd.DataFrame(d)
+            d = {'p1_idx': y1_sols_index,
+                    'setup-cost': [self.f1]*len(y1_sols_index),
+                    'delta': [self.delta]*len(y1_sols_index)}
+            df = pd.DataFrame(d)
 
-                new_customdatadf  = np.stack((df['p2_idx'], df['setup-cost'], df['gamma1'], df['gamma2']), axis=-1)
-
-
-                farm_plot.update_traces(selector = dict(name = 'p2'),
-                                customdata = new_customdatadf,
-                                hovertemplate = ' p2_idx: %{customdata[0]} <br> setup-cost: %{customdata[1]:.2f} <br> gamma1: %{customdata[2]:.4f} <br> gamma2: %{customdata[3]:.4f}')
-                # Update inyection traces
-
-                d = {'iny_idx': list(range(self.r))}
-                df = pd.DataFrame(d)
-
-                new_customdatadf  = np.stack((df['iny_idx']), axis=-1)
+            new_customdatadf  = np.stack((df['p1_idx'], df['setup-cost'], df['delta']), axis=-1)
 
 
-                farm_plot.update_traces(selector = dict(name = 'iny'),
-                                customdata = new_customdatadf,
-                                hovertemplate = 'iny_idx: %{customdata}')
+            farm_plot.update_traces(selector = dict(name = 'p1'),
+                            customdata = new_customdatadf,
+                            hovertemplate = ' p1_idx: %{customdata[0]} <br> setup-cost: %{customdata[1]:.2f} <br> delta: %{customdata[2]:.4f}')
+            # Update p2 traces
+
+            d = {'p2_idx': y2_sols_index,
+                    'setup-cost': [self.f2]*len(y2_sols_index),
+                    'gamma1': [self.gamma1]*len(y2_sols_index),
+                    'gamma2': [self.gamma2]*len(y2_sols_index)}
+            df = pd.DataFrame(d)
+
+            new_customdatadf  = np.stack((df['p2_idx'], df['setup-cost'], df['gamma1'], df['gamma2']), axis=-1)
+
+
+            farm_plot.update_traces(selector = dict(name = 'p2'),
+                            customdata = new_customdatadf,
+                            hovertemplate = ' p2_idx: %{customdata[0]} <br> setup-cost: %{customdata[1]:.2f} <br> gamma1: %{customdata[2]:.4f} <br> gamma2: %{customdata[3]:.4f}')
+            # Update inyection traces
+
+            d = {'iny_idx': list(range(self.r))}
+            df = pd.DataFrame(d)
+
+            new_customdatadf  = np.stack((df['iny_idx']), axis=-1)
+
+
+            farm_plot.update_traces(selector = dict(name = 'iny'),
+                            customdata = new_customdatadf,
+                            hovertemplate = 'iny_idx: %{customdata}')
                 
             if save:
                 fig_number = len([k for k in os.listdir('./figures/') if self.filename in k])
