@@ -26,6 +26,10 @@ Some findings related to `testing/effort_test` indicate that even though some mo
 
 The `instance_class_refactoring` branch is intended for refactoring and restructuring the codebase related to the `instance_class.py` module. Refactoring aims to include GIS and statistical (INE) data over the instances. This branch can be merged back into `dev` once the refactoring is complete.
 
+### 5. Capacities_model
+
+The `capacities_model` branch is focused on implementing a new modeling approach for handling capacities in the Farms Logistics project. This branch explores alternative methods to efficiently manage capacity constraints for farms, drying plants, and metane production plants.
+
 ## Files and Functionalities
 
 ### 1. instance_class.py
