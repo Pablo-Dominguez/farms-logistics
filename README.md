@@ -313,6 +313,11 @@ behaviour.
   (the original notebook was 15 MB).
 - Local artefacts (`out/`, `instances/*.json`, `models/*.lp`,
   `figures/*.html`) are ignored by git.
+- The commit history of the original private repository is published in the
+  `thesis` branch (Gurobi env files, pickled instances and notebook checkpoints
+  stripped with `git filter-repo`) and merged into `main`. `main` itself keeps
+  the packaged layout, so check out `thesis` to browse the research code as it
+  was written.
 
 ## Citation and license
 
