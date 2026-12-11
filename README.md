@@ -21,6 +21,24 @@ open-source solvers (**HiGHS** by default, CBC as an alternative), pickled
 artefacts have been replaced by versioned JSON, and the notebooks no longer
 embed several megabytes of `plotly.js`.
 
+What you get out of the box:
+
+- a **documented MILP** (`build_model`) with a compact `Solution` API for the
+  opening decisions, the four flow layers and a cost breakdown;
+- **reproducible instances** — the generator is bit-for-bit compatible with the
+  original experiments (default seed `1998`) — plus province instances built
+  from the Spanish livestock census;
+- **open-source solvers**, HiGHS by default and CBC as a fallback, with time
+  limits, MIP gaps and clean status reporting;
+- a **benchmark CLI** that reproduces the fixed-cost sweeps of the thesis and
+  writes the same wide tables;
+- **three executed notebooks**, a 63-test **pytest** suite and CI on four Python
+  versions.
+
+The repository is meant as a **showcase**: the model and the tooling around it,
+packaged so that they can be read, reused and cited. It is not
+collaboration-heavy, but issues and pull requests are welcome.
+
 ## Contents
 
 - [Installation](#installation)
@@ -237,6 +255,14 @@ not reproduce those numbers. What *is* reproducible is the instance generation �
 the generator consumes the random stream in the same order as the original code,
 so the same seed gives the same instances — and the optimal solutions of the
 smaller instances, which HiGHS and CBC agree on.
+
+| Runtime (s), 50 farms, 100–1000 t | Open drying plants, 50 farms, 1000–10000 t |
+| --- | --- |
+| ![Runtime heat map](results/attributes/vm_instance_size50/Runtime_100_1000.png) | ![Open drying plants heat map](results/attributes/vm_instance_size50/nopenp1_1000_10000.png) |
+
+Rows are the drying-plant cost order `k1`, columns the biomethane-plant cost
+order `k2`. The tables are 9 x 9 grids; `results/attributes/*/` contains the
+full set for 50, 75 and 100 farms.
 
 ## Project layout
 
