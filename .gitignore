@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Notebooks
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+
+# Local artefacts produced by the scripts and the notebooks
+out/
+instances/*.json
+instances/*.pkl
+models/*.lp
+models/*.sol
+figures/*.html
+figures/*.png
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

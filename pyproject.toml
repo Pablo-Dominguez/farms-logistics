@@ -1,0 +1,74 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "farms-logistics"
+version = "1.0.0"
+description = "Mixed-integer programming model for the design of a farm-to-biomethane logistics network"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Pablo Domínguez Balbás" }]
+keywords = [
+    "operations-research",
+    "mixed-integer-programming",
+    "supply-chain-design",
+    "biomethane",
+    "agricultural-logistics",
+    "highs",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = [
+    "numpy>=1.23",
+    "pandas>=1.5",
+    "plotly>=5.11",
+    "pulp>=3.0,<4",
+    "highspy>=1.7",
+    "openpyxl>=3.1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "nbformat>=5.9",
+    "nbclient>=0.9",
+    "ipykernel>=6.25",
+]
+
+[project.urls]
+Homepage = "https://github.com/Pablo-Dominguez/farms-logistics"
+Source = "https://github.com/Pablo-Dominguez/farms-logistics"
+"Bug Tracker" = "https://github.com/Pablo-Dominguez/farms-logistics/issues"
+
+[project.scripts]
+farms-logistics-benchmark = "farms_logistics.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+farms_logistics = ["data/*.csv"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q --strict-markers"
+filterwarnings = [
+    # PuLP 4 is a breaking rewrite; the project pins pulp<4, so the migration
+    # warnings of the solver API are expected noise in the test log.
+    "ignore::DeprecationWarning:pulp.*",
+]
